@@ -68,15 +68,29 @@ def load_reports(airport_code: Optional[str] = None) -> list[dict]:
     return reports
 
 
+def _parse_locale_reference(locale_ref: str) -> Optional[str]:
+    """
+    Parse ASRS 'Locale Reference' field.
+    Examples: 'DFW.Airport' -> 'DFW', 'KLGA.Airport' -> 'KLGA', 'ZZZ.Airport' -> None (anonymized)
+    """
+    if not locale_ref:
+        return None
+    code = locale_ref.split(".")[0].strip().upper()
+    # ZZZ / ZZZ1 / ZZZ2 are ASRS placeholders for anonymized airports
+    if not code or code.startswith("ZZZ"):
+        return None
+    return code
+
+
 def _tag_location(report: dict, known_codes: set[str]) -> dict:
     """Add location_confidence and resolved_airport fields to a report."""
-    # Check structured location fields first
-    for field in ("Airport", "airport", "Facility", "facility"):
-        val = (report.get(field) or "").strip().upper()
-        if val and val in known_codes:
-            report["resolved_airport"] = val
-            report["location_confidence"] = "known"
-            return report
+    # ASRS DBOnline exports use 'Locale Reference' (e.g. 'DFW.Airport', 'ZZZ.Airport')
+    locale = report.get("Locale Reference") or report.get("locale reference") or ""
+    code = _parse_locale_reference(locale)
+    if code and (code in known_codes or len(code) in (3, 4)):
+        report["resolved_airport"] = code
+        report["location_confidence"] = "known"
+        return report
 
     # Fall back to narrative inference
     narrative = f"{report.get('Narrative', '')} {report.get('Synopsis', '')}"
@@ -93,7 +107,14 @@ def _tag_location(report: dict, known_codes: set[str]) -> dict:
 
 def _parse_csv(path: Path, known_codes: set[str]) -> list[dict]:
     try:
-        df = pd.read_csv(path, dtype=str).fillna("")
+        # ASRS DBOnline CSVs have a two-row header:
+        #   Row 0: group labels  (Time, Place, Aircraft 1, …)
+        #   Row 1: column names  (ACN, Date, Locale Reference, …)
+        #   Row 2: blank separator row
+        # We use header=1 to pick up row 1 as column names, then drop the blank row.
+        df = pd.read_csv(path, header=1, dtype=str).fillna("")
+        # Drop blank separator rows (all columns empty or whitespace)
+        df = df[df.apply(lambda r: r.str.strip().ne("").any(), axis=1)]
         records = df.to_dict(orient="records")
         return [_tag_location(r, known_codes) for r in records]
     except Exception as e:
