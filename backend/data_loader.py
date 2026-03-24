@@ -46,23 +46,19 @@ def _load_airport_codes() -> set[str]:
     return codes
 
 
-def load_reports(airport_code: Optional[str] = None) -> list[dict]:
+def load_reports() -> list[dict]:
     """
-    Load all reports. If airport_code is given, load only that airport's data dir.
+    Load all reports from flat data/ directory (*.csv and *.json).
+    Airport is determined from each report's Locale Reference field, not folder name.
     Returns a list of normalized report dicts.
     """
     known_codes = _load_airport_codes()
     reports = []
 
-    if airport_code:
-        dirs = [DATA_DIR / airport_code.lower()]
-    else:
-        dirs = [d for d in DATA_DIR.iterdir() if d.is_dir()]
-
-    for data_dir in dirs:
-        for f in data_dir.glob("*.csv"):
-            reports.extend(_parse_csv(f, known_codes))
-        for f in data_dir.glob("*.json"):
+    for f in DATA_DIR.glob("*.csv"):
+        reports.extend(_parse_csv(f, known_codes))
+    for f in DATA_DIR.glob("*.json"):
+        if f.name != "airports.json":
             reports.extend(_parse_json(f, known_codes))
 
     return reports

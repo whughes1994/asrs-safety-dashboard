@@ -1,33 +1,38 @@
-# Adding Airport Data
+# Adding ASRS Data
 
-Place ASRS export files in a subdirectory named after the airport's IATA or ICAO code (lowercase).
+Drop ASRS export files directly into this `data/` directory — no subfolders needed.
+The airport for each report is determined automatically from the `Locale Reference` field in the export.
 
 ## Steps
 
 1. Go to [NASA ASRS DBOnline](https://asrs.arc.nasa.gov/search/database.html)
-2. Filter by airport/facility and date range, then export as CSV
-3. Drop the CSV file into `data/<airport_code>/` (e.g. `data/lga/lga_2023_2025.csv`)
-4. Restart the backend — data is loaded automatically on first request
+2. Filter by date range, anomaly type, etc., then export as CSV
+3. Drop the CSV into `data/` (e.g. `data/asrs_2024_2025.csv`)
+4. Restart the backend — data loads automatically on first request
 
-## Supported columns
+Optionally pre-process to JSON (faster loading, shows airport breakdown):
+```bash
+python scripts/import_asrs.py data/asrs_2024_2025.csv
+```
 
-The loader handles ASRS DBOnline CSV exports directly. Key fields used:
+## Location confidence
+
+Each report is automatically tagged:
+- **known** — `Locale Reference` contains a real airport code (e.g. `DFW.Airport`)
+- **inferred** — airport code extracted from narrative/synopsis text
+- **anonymous** — `Locale Reference` is `ZZZ.Airport` (ASRS anonymization placeholder) and no code found in text
+
+## Supported columns (ASRS DBOnline CSV format)
 
 | Column | Description |
 |---|---|
 | `ACN` | ASRS Report Number |
 | `Date` | YYYYMM format |
+| `Locale Reference` | Location e.g. `DFW.Airport`, `ZZZ.Airport` |
+| `State Reference` | US state or `US` if anonymized |
 | `Flight Phase` | Phase of flight |
 | `Anomaly` | Event category |
 | `Primary Problem` | Root cause |
 | `Human Factors` | Contributing human factors |
 | `Synopsis` | Short summary |
 | `Narrative` | Full report text |
-| `Airport` / `Facility` | Location (if present — often anonymized) |
-
-## Location confidence
-
-Each report is automatically tagged:
-- **known** — airport code found in structured fields
-- **inferred** — airport code extracted from narrative text
-- **anonymous** — no location identifiable (analytics-only view)

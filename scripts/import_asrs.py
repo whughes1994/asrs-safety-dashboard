@@ -3,10 +3,10 @@
 import_asrs.py — Convert a raw ASRS DBOnline CSV export to normalized JSON.
 
 Usage:
-    python scripts/import_asrs.py path/to/export.csv --airport LGA
+    python scripts/import_asrs.py path/to/export.csv
 
 Output:
-    data/lga/export.json  (normalized, location-tagged records)
+    data/export.json  (normalized, location-tagged records)
 """
 
 import argparse
@@ -25,8 +25,7 @@ from location_resolver import resolve_within_airport
 def main():
     parser = argparse.ArgumentParser(description="Import ASRS CSV export")
     parser.add_argument("csv_path", help="Path to ASRS CSV file")
-    parser.add_argument("--airport", required=True, help="IATA or ICAO code (e.g. LGA)")
-    parser.add_argument("--out-dir", help="Override output directory")
+    parser.add_argument("--out-dir", help="Override output directory (default: data/)")
     args = parser.parse_args()
 
     csv_path = Path(args.csv_path)
@@ -34,8 +33,7 @@ def main():
         print(f"Error: file not found: {csv_path}")
         sys.exit(1)
 
-    airport_code = args.airport.lower()
-    out_dir = Path(args.out_dir) if args.out_dir else Path(__file__).parent.parent / "data" / airport_code
+    out_dir = Path(args.out_dir) if args.out_dir else Path(__file__).parent.parent / "data"
     out_dir.mkdir(parents=True, exist_ok=True)
 
     print(f"Loading {csv_path.name}…")
@@ -47,11 +45,15 @@ def main():
     tagged = [_tag_location(r, known_codes) for r in records]
     resolved = [resolve_within_airport(r) for r in tagged]
 
-    conf_counts = {}
+    conf_counts: dict[str, int] = {}
+    airport_counts: dict[str, int] = {}
     for r in resolved:
         c = r.get("location_confidence", "anonymous")
         conf_counts[c] = conf_counts.get(c, 0) + 1
+        ap = r.get("resolved_airport") or "anonymous"
+        airport_counts[ap] = airport_counts.get(ap, 0) + 1
     print(f"  Location confidence: {conf_counts}")
+    print(f"  Airports found: {dict(sorted(airport_counts.items(), key=lambda x: -x[1]))}")
 
     out_path = out_dir / (csv_path.stem + ".json")
     with open(out_path, "w") as f:

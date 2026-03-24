@@ -13,8 +13,8 @@ dist/
 build/
 
 # Data exports (can be large; user-supplied)
-data/**/*.csv
-data/**/*.json
+data/*.csv
+data/*.json
 !data/airports.json
 !data/README.md
 

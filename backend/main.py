@@ -37,16 +37,24 @@ if FRONTEND_DIR.exists():
 # ---------------------------------------------------------------------------
 # In-memory cache (loaded on first request per airport)
 # ---------------------------------------------------------------------------
-_cache: dict[str, list[dict]] = {}
+_all_reports: list[dict] = []
+_loaded = False
 
 
-def _get_reports(airport_code: Optional[str]) -> list[dict]:
-    key = airport_code or "__all__"
-    if key not in _cache:
-        reports = load_reports(airport_code)
-        reports = [resolve_within_airport(r) for r in reports]
-        _cache[key] = reports
-    return _cache[key]
+def _ensure_loaded():
+    global _all_reports, _loaded
+    if not _loaded:
+        reports = load_reports()
+        _all_reports = [resolve_within_airport(r) for r in reports]
+        _loaded = True
+
+
+def _get_reports(airport_code: Optional[str] = None) -> list[dict]:
+    _ensure_loaded()
+    if not airport_code or airport_code.upper() == "ALL":
+        return _all_reports
+    code = airport_code.upper()
+    return [r for r in _all_reports if (r.get("resolved_airport") or "").upper() == code]
 
 
 # ---------------------------------------------------------------------------
@@ -55,28 +63,34 @@ def _get_reports(airport_code: Optional[str]) -> list[dict]:
 
 @app.get("/api/airports")
 def list_airports():
-    """Return airports that have data loaded in the data/ directory."""
-    data_dir = Path(__file__).parent.parent / "data"
-    airports = []
-    airports_meta: dict[str, dict] = {}
+    """Return airports present in the loaded data, enriched with metadata from airports.json."""
+    import json
+    _ensure_loaded()
 
-    meta_path = data_dir / "airports.json"
+    airports_meta: dict[str, dict] = {}
+    meta_path = Path(__file__).parent.parent / "data" / "airports.json"
     if meta_path.exists():
-        import json
         with open(meta_path) as f:
             for a in json.load(f):
-                code = (a.get("icao") or a.get("iata") or "").upper()
-                if code:
-                    airports_meta[code] = a
+                for key in ("icao", "iata"):
+                    code = (a.get(key) or "").upper()
+                    if code:
+                        airports_meta[code] = a
 
-    for d in data_dir.iterdir():
-        if d.is_dir() and list(d.glob("*.csv")) + list(d.glob("*.json")):
-            code = d.name.upper()
-            entry = airports_meta.get(code, {"icao": code, "name": code})
+    # Collect distinct resolved airports from the data
+    seen: set[str] = set()
+    airports = []
+    for r in _all_reports:
+        code = (r.get("resolved_airport") or "").upper()
+        if code and code not in seen:
+            seen.add(code)
+            entry = dict(airports_meta.get(code, {}))
             entry["code"] = code
+            if "name" not in entry:
+                entry["name"] = code
             airports.append(entry)
 
-    return {"airports": airports}
+    return {"airports": sorted(airports, key=lambda a: a["code"])}
 
 
 @app.get("/api/reports/{airport_code}")
