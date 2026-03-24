@@ -1,0 +1,82 @@
+[
+  {
+    "icao": "KLGA",
+    "iata": "LGA",
+    "name": "LaGuardia Airport",
+    "city": "New York, NY",
+    "lat": 40.7772,
+    "lon": -73.8726
+  },
+  {
+    "icao": "KJFK",
+    "iata": "JFK",
+    "name": "John F. Kennedy International Airport",
+    "city": "New York, NY",
+    "lat": 40.6413,
+    "lon": -73.7781
+  },
+  {
+    "icao": "KEWR",
+    "iata": "EWR",
+    "name": "Newark Liberty International Airport",
+    "city": "Newark, NJ",
+    "lat": 40.6925,
+    "lon": -74.1687
+  },
+  {
+    "icao": "KORD",
+    "iata": "ORD",
+    "name": "O'Hare International Airport",
+    "city": "Chicago, IL",
+    "lat": 41.9742,
+    "lon": -87.9073
+  },
+  {
+    "icao": "KATL",
+    "iata": "ATL",
+    "name": "Hartsfield-Jackson Atlanta International Airport",
+    "city": "Atlanta, GA",
+    "lat": 33.6407,
+    "lon": -84.4277
+  },
+  {
+    "icao": "KLAX",
+    "iata": "LAX",
+    "name": "Los Angeles International Airport",
+    "city": "Los Angeles, CA",
+    "lat": 33.9425,
+    "lon": -118.4081
+  },
+  {
+    "icao": "KSFO",
+    "iata": "SFO",
+    "name": "San Francisco International Airport",
+    "city": "San Francisco, CA",
+    "lat": 37.6213,
+    "lon": -122.379
+  },
+  {
+    "icao": "KDFW",
+    "iata": "DFW",
+    "name": "Dallas/Fort Worth International Airport",
+    "city": "Dallas, TX",
+    "lat": 32.8998,
+    "lon": -97.0403
+  },
+  {
+    "icao": "KDEN",
+    "iata": "DEN",
+    "name": "Denver International Airport",
+    "city": "Denver, CO",
+    "lat": 39.8561,
+    "lon": -104.6737
+  },
+  {
+    "icao": "KBOS",
+    "iata": "BOS",
+    "name": "Boston Logan International Airport",
+    "city": "Boston, MA",
+    "lat": 42.3656,
+    "lon": -71.0096
+  }
+]

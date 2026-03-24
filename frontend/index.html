@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ASRS Safety Intelligence Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="shell">
+
+<!-- HEADER -->
+<header>
+  <div class="header-left">
+    <div class="logo-badge">ASRS · Aviation Safety Reporting System</div>
+    <h1>Safety <span>Intelligence</span><br>Dashboard</h1>
+  </div>
+  <div class="header-controls">
+    <select id="airportSelect" class="airport-select" onchange="onAirportChange()">
+      <option value="">Loading airports…</option>
+    </select>
+    <div class="header-meta" id="headerMeta">
+      Records: <strong id="totalCount">—</strong><br>
+      Located: <strong id="locatedCount">—</strong> · Anonymous: <strong id="anonCount">—</strong>
+    </div>
+  </div>
+</header>
+
+<!-- MODE TOGGLE -->
+<div class="mode-toggle">
+  <button class="mode-btn active" id="modeMapBtn" onclick="switchMode('map')">Map View</button>
+  <button class="mode-btn" id="modeAnalyticsBtn" onclick="switchMode('analytics')">Analytics</button>
+</div>
+
+<!-- ===== MAP VIEW ===== -->
+<div class="view active" id="view-map">
+
+  <!-- Breadcrumb shown when zoomed into an airport -->
+  <div id="map-breadcrumb" style="display:none;align-items:center;gap:10px;margin-bottom:12px;font-family:var(--mono);font-size:11px;color:var(--text-muted);">
+    <button onclick="backToGeoMap()" style="background:none;border:1px solid var(--border);color:var(--accent);padding:4px 10px;border-radius:4px;cursor:pointer;font-family:var(--mono);font-size:10px;">← All Airports</button>
+    <span id="map-airport-name"></span>
+  </div>
+
+  <div id="map-container">
+    <div id="main-map"></div>
+  </div>
+
+  <!-- Category legend -->
+  <div class="map-legend">
+    <div style="font-family:var(--mono);font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--text-dim);align-self:center;margin-right:8px;">Categories</div>
+    <div id="map-legend-items" style="display:flex;gap:16px;flex-wrap:wrap;">
+      <div class="legend-item"><span class="legend-dot" style="background:#f07070"></span>Ground Conflict</div>
+      <div class="legend-item"><span class="legend-dot" style="background:#e8c46a"></span>Wake Turbulence</div>
+      <div class="legend-item"><span class="legend-dot" style="background:#5b9cf6"></span>UAS / Airspace</div>
+      <div class="legend-item"><span class="legend-dot" style="background:#b478f0"></span>Unstabilized Approach</div>
+      <div class="legend-item"><span class="legend-dot" style="background:#5de8b0"></span>ATC Issues</div>
+      <div class="legend-item"><span class="legend-dot" style="background:#6b7a99"></span>Other</div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== ANALYTICS VIEW ===== -->
+<div class="view" id="view-analytics">
+
+  <!-- Sub-tabs -->
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('overview', this)">Overview</button>
+    <button class="tab-btn" onclick="switchTab('records', this)">Records</button>
+    <button class="tab-btn" onclick="switchTab('trends', this)">Trends</button>
+    <button class="tab-btn" onclick="switchTab('ai', this)">AI Analysis</button>
+  </div>
+
+  <!-- OVERVIEW -->
+  <div class="panel active" id="panel-overview">
+    <div class="stat-row" id="statRow">
+      <div class="loading-msg">Select an airport to load data.</div>
+    </div>
+    <div class="chart-wide">
+      <div class="chart-title">Reports Over Time</div>
+      <div class="chart-sub">Monthly volume</div>
+      <canvas id="timelineChart" style="max-height:220px;"></canvas>
+    </div>
+    <div class="chart-grid">
+      <div class="chart-box">
+        <div class="chart-title">Flight Phase Distribution</div>
+        <div class="chart-sub">Where in the flight envelope</div>
+        <canvas id="phaseChart"></canvas>
+      </div>
+      <div class="chart-box">
+        <div class="chart-title">Primary Problem Categories</div>
+        <div class="chart-sub">Root cause classification</div>
+        <canvas id="problemChart"></canvas>
+      </div>
+      <div class="chart-box">
+        <div class="chart-title">Human Factors</div>
+        <div class="chart-sub">Contributing cognitive & crew factors</div>
+        <canvas id="hfChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- RECORDS -->
+  <div class="panel" id="panel-records">
+    <div class="filter-row">
+      <span style="font-family:var(--mono);font-size:10px;color:var(--text-muted);letter-spacing:1px;text-transform:uppercase;">Filter:</span>
+      <select id="filterPhase" onchange="renderRecords(currentAirport)">
+        <option value="">All Phases</option>
+        <option>Taxi</option><option>Takeoff</option><option>Climb</option>
+        <option>En Route</option><option>Descent</option><option>Approach</option><option>Landing</option>
+      </select>
+      <select id="filterProblem" onchange="renderRecords(currentAirport)">
+        <option value="">All Problems</option>
+      </select>
+      <select id="filterConf" onchange="renderRecords(currentAirport)">
+        <option value="">All Location Types</option>
+        <option value="known">Known</option>
+        <option value="inferred">Inferred</option>
+        <option value="anonymous">Anonymous</option>
+      </select>
+      <input type="text" id="searchBox" placeholder="Search narratives, synopsis, ACN…" oninput="renderRecords(currentAirport)">
+    </div>
+    <div class="records-count" id="recordsCount"></div>
+    <div id="recordsList"></div>
+  </div>
+
+  <!-- TRENDS -->
+  <div class="panel" id="panel-trends">
+    <div class="chart-wide">
+      <div class="chart-title">Anomaly Type — Monthly Trend</div>
+      <div class="chart-sub">Stacked report count by top anomaly categories</div>
+      <canvas id="stackedTrend" style="max-height:280px;"></canvas>
+    </div>
+  </div>
+
+  <!-- AI ANALYSIS -->
+  <div class="panel" id="panel-ai">
+    <div class="ai-box">
+      <div class="ai-title">AI Safety Analysis — Powered by Claude</div>
+      <div class="ai-sub">Ask questions across the full dataset. Responses are generated server-side.</div>
+      <div class="quick-prompts">
+        <button class="qp-btn" onclick="document.getElementById('aiPrompt').value=this.textContent">What are the top 3 systemic safety risks?</button>
+        <button class="qp-btn" onclick="document.getElementById('aiPrompt').value=this.textContent">Summarize human factors patterns across these reports</button>
+        <button class="qp-btn" onclick="document.getElementById('aiPrompt').value=this.textContent">Which events show the highest potential severity and why?</button>
+        <button class="qp-btn" onclick="document.getElementById('aiPrompt').value=this.textContent">What procedure changes would prevent the most incidents?</button>
+        <button class="qp-btn" onclick="document.getElementById('aiPrompt').value=this.textContent">Are there emerging trends in recent months vs earlier reports?</button>
+      </div>
+      <textarea class="ai-prompt-area" id="aiPrompt" placeholder="Enter your safety analysis question…"></textarea>
+      <div>
+        <button class="ai-btn" id="aiRunBtn" onclick="runAI(currentAirport)">▶ Analyze</button>
+        <button class="ai-btn" onclick="document.getElementById('aiPrompt').value='';document.getElementById('aiOutput').classList.remove('visible')">Clear</button>
+      </div>
+      <div class="ai-spinner" id="aiSpinner">◈ Analyzing dataset…</div>
+      <div class="ai-output" id="aiOutput"></div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:20px;">
+      <div class="ai-box">
+        <div class="ai-title">Auto-Generated Safety Brief</div>
+        <div class="ai-sub">One-click executive summary</div>
+        <button class="ai-btn" onclick="runBrief(currentAirport)">Generate Brief</button>
+        <div class="ai-spinner" id="briefSpinner">◈ Generating…</div>
+        <div class="ai-output" id="briefOutput"></div>
+      </div>
+      <div class="ai-box">
+        <div class="ai-title">Report Deep Dive</div>
+        <div class="ai-sub">Focused analysis on a single report</div>
+        <select id="deepDiveACN" style="width:100%;margin-bottom:10px;background:var(--bg);border:1px solid var(--border);color:var(--text);font-family:var(--mono);font-size:11px;padding:7px;border-radius:var(--radius);"></select>
+        <button class="ai-btn" onclick="runDeepDive(currentAirport)">▶ Deep Dive</button>
+        <div class="ai-spinner" id="deepDiveSpinner">◈ Analyzing…</div>
+        <div class="ai-output" id="deepDiveOutput"></div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /view-analytics -->
+
+</div><!-- /shell -->
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="js/map_view.js"></script>
+<script src="js/analytics_view.js"></script>
+<script>
+let currentAirport = null;
+let currentMode = 'map';
+
+// ---------------------------------------------------------------------------
+// Boot
+// ---------------------------------------------------------------------------
+(async function init() {
+  const res = await fetch('/api/airports');
+  const data = await res.json();
+  const airports = data.airports || [];
+
+  const sel = document.getElementById('airportSelect');
+  sel.innerHTML = airports.length
+    ? airports.map(a => `<option value="${a.code}">${a.name || a.code} (${a.code})</option>`).join('')
+    : '<option value="">No airports loaded</option>';
+
+  if (airports.length) {
+    currentAirport = airports[0].code;
+    await onAirportChange();
+  }
+})();
+
+async function onAirportChange() {
+  currentAirport = document.getElementById('airportSelect').value;
+  if (!currentAirport) return;
+
+  // Update header stats
+  const stats = await fetch(`/api/stats/${currentAirport}`).then(r => r.json());
+  document.getElementById('totalCount').textContent = stats.total ?? '—';
+  const conf = stats.by_location_confidence || {};
+  document.getElementById('locatedCount').textContent = (conf.known || 0) + (conf.inferred || 0);
+  document.getElementById('anonCount').textContent = conf.anonymous || 0;
+
+  if (currentMode === 'map') {
+    window._initMapView();
+  } else {
+    initAnalyticsView(currentAirport);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Mode switching
+// ---------------------------------------------------------------------------
+function switchMode(mode) {
+  currentMode = mode;
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById(`view-${mode}`).classList.add('active');
+  document.getElementById('modeMapBtn').classList.toggle('active', mode === 'map');
+  document.getElementById('modeAnalyticsBtn').classList.toggle('active', mode === 'analytics');
+
+  if (mode === 'map' && currentAirport) window._initMapView();
+  if (mode === 'analytics' && currentAirport) initAnalyticsView(currentAirport);
+}
+
+// ---------------------------------------------------------------------------
+// Tab switching (within analytics)
+// ---------------------------------------------------------------------------
+function switchTab(name, btn) {
+  document.querySelectorAll('#view-analytics .panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('panel-' + name).classList.add('active');
+  if (btn) btn.classList.add('active');
+}
+</script>
+</body>
+</html>
