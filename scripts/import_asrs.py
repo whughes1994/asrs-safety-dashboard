@@ -3,7 +3,8 @@
 import_asrs.py — Convert a raw ASRS DBOnline CSV export to normalized JSON.
 
 Usage:
-    python scripts/import_asrs.py path/to/export.csv
+    python scripts/import_asrs.py myexport.csv          # looks in data/ by default
+    python scripts/import_asrs.py /full/path/to/file.csv
 
 Output:
     data/export.json  (normalized, location-tagged records)
@@ -28,12 +29,15 @@ def main():
     parser.add_argument("--out-dir", help="Override output directory (default: data/)")
     args = parser.parse_args()
 
+    DATA_DIR = Path(__file__).parent.parent / "data"
     csv_path = Path(args.csv_path)
     if not csv_path.exists():
-        print(f"Error: file not found: {csv_path}")
+        csv_path = DATA_DIR / csv_path.name
+    if not csv_path.exists():
+        print(f"Error: file not found: {args.csv_path} (also checked data/{Path(args.csv_path).name})")
         sys.exit(1)
 
-    out_dir = Path(args.out_dir) if args.out_dir else Path(__file__).parent.parent / "data"
+    out_dir = Path(args.out_dir) if args.out_dir else DATA_DIR
     out_dir.mkdir(parents=True, exist_ok=True)
 
     print(f"Loading {csv_path.name}…")
